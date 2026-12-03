@@ -399,7 +399,7 @@ class Command(BaseSequence):
             dome_az = self.param['cfg_gen'].get_value(seq=[
                 'telescopes', self.telescope.id, 'observatory', 'components', 'dome', 'domeflat_az'
             ], source='nats')
-            if dome_az:
+            if dome_az is not None:
                 return dome_az
             else:
                 default_dome_az = 0.0
@@ -414,7 +414,7 @@ class Command(BaseSequence):
             offset_az = self.param['cfg_gen'].get_value(seq=[
                 'telescopes', self.telescope.id, 'observatory', 'components', 'mount', 'domeflat_az_offset'
             ], source='nats')
-            if offset_az:
+            if offset_az is not None:
                 return self.domeflat_dome_az + offset_az
             else:
                 default_offset_az = 180.0
