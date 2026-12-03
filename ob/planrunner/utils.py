@@ -1,6 +1,10 @@
 import asyncio
+import os
 from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
-from typing import Callable, Any
+from typing import Callable, Any, Optional, Dict
+
+import numpy as np
+from astropy.io import fits
 
 
 async def run_in_thread_executor(*args, func: Callable):
