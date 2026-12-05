@@ -371,7 +371,7 @@ class CameraExposure(BaseSubCommand):
 
         try:
             dat = await self.rpc_request(
-                fits_id=self.fits_file_name, header=header, dtyp=self.array_bits(rmmode=readoutmode), timeout=240
+                fits_id=self.fits_file_name, header=header, dtyp=self.array_bits(rmmode=readoutmode), timeout=120
             )
         except ServerishError as e:  # no responders, timeout, canceled, no connection, transport failure
             inf = f'{self.id} {self.name} camera_exposure rpc to ofp downloader get {e!r}.'
