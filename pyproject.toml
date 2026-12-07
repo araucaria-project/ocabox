@@ -20,7 +20,7 @@ ocabox-common = {git = "https://github.com/araucaria-project/ocabox-common.git"}
 packaging = ">=23.0"
 confuse = ">=1.7.0"
 astropy = ">=1.6.0"
-pyaraucaria = {git = "https://github.com/araucaria-project/pyaraucaria.git", branch = "fits_pack"}
+pyaraucaria = {git = "https://github.com/araucaria-project/pyaraucaria.git"}
 ctc = {git = "https://github.com/araucaria-project/ctc.git"}
 serverish = {version = "^2.3.0", extras = ["messenger"]}
 
