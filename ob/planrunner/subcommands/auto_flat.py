@@ -322,7 +322,7 @@ class AutoFlatNoTest:
                 fits_id=f'{round((time.time()) * 10)}'[-7:],
                 header={},
                 req='stats_only',
-                timeout=30
+                timeout=120
             )
         except ServerishError as e:  # no responders, timeout, no connection, transport failure
             inf = f'{self.ce.id} {self.ce.name} nats rpc msg can not reach responder ({e!r}).'
