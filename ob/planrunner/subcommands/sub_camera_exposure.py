@@ -56,7 +56,7 @@ class CameraExposure(BaseSubCommand):
         self.symlinks: List = []
         self.readout_time: Optional[float] = None
         self.readout_time_start: Optional[float] = None
-        self.exp_time_start: Optional[datetime] = None
+        self.exp_time_start = None
         self.fits_file_name: Optional[str] = None
         self.seq_dataset = seq_dataset
         self.fits_suffix: Optional[str] = None

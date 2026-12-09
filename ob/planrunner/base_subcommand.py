@@ -2,6 +2,8 @@ import asyncio
 import logging
 import os
 from serverish.base import dt_utcnow_array, ServerishError
+from serverish.messenger.msg_publisher import MsgPublisher
+
 from ob.planrunner.abstract_base import AbstractBase
 from datetime import datetime
 from typing import Dict, List, Any, Callable, Optional
@@ -41,6 +43,18 @@ class BaseSubCommand(AbstractBase):
 
     async def arun(self) -> int:
         raise NotImplementedError
+
+    async def focusing_results_pub(self, data: Dict) -> None:
+        focusing_results_pub = self.get_publish(stream='data', field='focusing_result', instr_id=self.instr_id)
+        if focusing_results_pub is not None:
+            try:
+                async with asyncio.timeout(self.STATUS_ERROR_PUBLISH_DEADLINE):
+                    await focusing_results_pub.publish(data=data,  timeout=self.STATUS_ERROR_PUBLISH_TIMEOUT)
+                logger.info(f'Done publishing focusing results.')
+            except (ServerishError, TimeoutError) as e:
+                logger.error(f'Nats status_error_publish failed, the error is not reported: {e!r}')
+        else:
+            logger.error(f'Can not get focusing results subject, result not published')
 
     async def status_error_publish(
             self, level: str, description: str, plan_runner_quits: bool) -> None:

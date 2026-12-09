@@ -2,13 +2,15 @@ import asyncio
 import logging
 import os
 
+from serverish.base import dt_utcnow_array
+
 from ob.planrunner.base_subcommand import BaseSubCommand
 from typing import Callable, Dict, Any, Optional
 from pyaraucaria.focus import Focus
 
 from ob.planrunner.iter_async import AsyncListIter
 from ob.planrunner.status import PlanStatusEnum
-from ob.planrunner.utils import run_in_thread_executor, run_in_process_executor
+from ob.planrunner.utils import run_in_thread_executor
 
 logger = logging.getLogger(__name__.rsplit('.')[-1])
 
@@ -89,6 +91,24 @@ class Focusing(BaseSubCommand):
             logger.error(f"Fits_main_folder is None, put dir to config")
             return False
         return True
+
+    async def publish_focusing_results(
+            self, sharp: Optional[int], calc_metadata: Optional[Dict], focus_method: Optional[str]) -> None:
+        try:
+            fits_focus_folder = os.path.realpath(self.fits_focus_folder_actual, strict=True)
+        except OSError:
+            fits_focus_folder = None
+        _data = {
+            'telescope_id': self.telescope.id,
+            'instrument_id': self.instr_id,
+            'filter': self.seq_data.filter_,
+            'method': focus_method,
+            'fits_focus_folder': fits_focus_folder,
+            'sharp': sharp,
+            'calc_metadata': calc_metadata,
+            'dt': dt_utcnow_array(),
+        }
+        await self.focusing_results_pub(data=self.to_json(data=_data))
 
     async def arun(self, step_id: Optional[str] = None) -> int:
         self.started = True
@@ -215,8 +235,10 @@ class Focusing(BaseSubCommand):
                     self.fits_focus_folder_actual, "FOCUS", None, 10, focus_method, rang, self.focus_chart_path,
                     func=Focus.calculate
                 )
+                await self.publish_focusing_results(sharp=sharp, calc_metadata=calc_metadata, focus_method=focus_method)
                 logger.info(f"Focus calc. done")
             except TypeError:
+                await self.publish_focusing_results(sharp=None, calc_metadata=None, focus_method=focus_method)
                 inf = f'{self.id} {self.name} wrong focus calculation.'
                 self.info_callback['stream_1'](inf)
                 await self.journal.warning(inf)

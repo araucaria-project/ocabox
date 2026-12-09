@@ -829,6 +829,7 @@ class Command(BaseSequence):
                 id_next=id_next
             )
 
+            # Focusing: move focuser to adjust filter offset
             if self.focus_offset:
                 id_next = self._add_comp(
                     sub=Focusing(
@@ -848,7 +849,7 @@ class Command(BaseSequence):
             for ex in range(1, seq_data.exp_no + 1):
                 # Camera single sequence, single exposure
 
-                # Focusig
+                # Focusing: adjust focuser position during focusing exposures
                 if self.name == 'FOCUS':
                     id_next = self._add_comp(
                         sub=Focusing(

@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from abc import ABC
-from typing import Dict, List, Any, Callable, Optional
+from typing import Dict, List, Any, Callable, Optional, Union, Tuple
 import pwd
 import os
 
@@ -52,14 +52,14 @@ class AbstractBase(ABC):
         self.status_error_pub = self.get_publish(stream='planner', field='status_error')
         super().__init__()
 
-    def get_subject(self, stream: str, field: Optional[str]) -> Optional[str]:
+    def get_subject(self, stream: str, field: Optional[str], instr_id: Optional[str] = None) -> Optional[str]:
         if field is None:
             r = self.param['cfg_gen'].get_value(
-                seq=['site', 'global', 'nats', 'subjects', stream], source='nats'
+                seq=['site', 'global', 'nats', 'subjects', stream], instr_id=instr_id
             )
         else:
             r = self.param['cfg_gen'].get_value(
-                seq=['site', 'global', 'nats', 'subjects', stream, field], source='nats'
+                seq=['site', 'global', 'nats', 'subjects', stream, field], instr_id=instr_id
             )
         logger.debug(f'Status subject {r}')
         return r
@@ -72,6 +72,16 @@ class AbstractBase(ABC):
             subject=self.get_subject(stream='weather', field=None), deliver_policy='last'
         )
 
+    @staticmethod
+    def to_json(data: Optional[Union[Dict, Tuple, List]]) -> Optional[Union[Dict, Tuple, List]]:
+        if hasattr(data, 'tolist'):
+            return data.tolist()
+        if isinstance(data, dict):
+            return {k: AbstractBase.to_json(x) for k, x in data.items()}
+        if isinstance(data, (list, tuple)):
+            return [AbstractBase.to_json(x) for x in data]
+        return data
+
     async def weather_davies_read(self) -> Optional[Dict]:
 
         try:
@@ -81,8 +91,8 @@ class AbstractBase(ABC):
             logger.warning(f'Weather reader for header failed: {e}')
             return None
 
-    def get_publish(self, stream: str, field: str) -> Optional[MsgPublisher]:
-        subj = self.get_subject(stream=stream, field=field)
+    def get_publish(self, stream: str, field: str, instr_id: Optional[str] = None) -> Optional[MsgPublisher]:
+        subj = self.get_subject(stream=stream, field=field, instr_id=instr_id)
         if subj is None:
             logger.error(f'Wrong subject for field {field}')
             return None
