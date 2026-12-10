@@ -1130,21 +1130,33 @@ class Command(BaseSequence):
         d = self.telescope.get_dome()
         m = self.telescope.get_mount()
         f = self.telescope.get_filterwheel()
-        init_bin_x = None
-        init_bin_y = None
         # TODO - ctc have multiple instrument dependency
         if len(self.instruments_ids) > 0:
-            if self.binning is not None:
-                c = self.telescope.get_camera(self.instruments_ids[0])
-                init_bin_x = await self.value_proof_get(
-                    name='command_binx', awaitab=c.aget_binx, expect_type=int, n_times=2
-                )
-                init_bin_y = await self.value_proof_get(
-                    name='command_biny', awaitab=c.aget_biny, expect_type=int, n_times=2
-                )
-                if init_bin_x is not None and init_bin_y is not None and \
-                        (self.binning['x'] != init_bin_x or self.binning['y'] != init_bin_y):
-                    await c.set_binning(bin_x=self.binning['x'], bin_y=self.binning['y'])
+            c = self.telescope.get_camera(self.instruments_ids[0])
+            current_bin_x = await self.value_proof_get(
+                name='command_binx', awaitab=c.aget_binx, expect_type=int, n_times=2, wait=1
+            )
+            current_bin_y = await self.value_proof_get(
+                name='command_biny', awaitab=c.aget_biny, expect_type=int, n_times=2, wait=1
+            )
+            # TODO do this proper
+            if current_bin_x is not None and current_bin_y is not None:
+                if self.binning is None:
+                    if current_bin_x != 1 or current_bin_y != 1:
+                        inf = f"Changing bin to 1x1"
+                        await self.journal.info(inf)
+                        logger.info(inf)
+                        await c.set_binning(bin_x=1, bin_y=1)
+                else:
+                    if self.binning['x'] != current_bin_x or self.binning['y'] != current_bin_y:
+                        inf = f"Changing bin to {self.binning['x']}x{self.binning['y']}"
+                        await self.journal.info(inf)
+                        logger.info(inf)
+                        await c.set_binning(bin_x=self.binning['x'], bin_y=self.binning['y'])
+            else:
+                inf = f"Cannot read binning, no binning actions"
+                await self.journal.warning(inf)
+                logger.warning(inf)
         f_pos = await self.value_proof_get(name='command_fw_pos', awaitab=f.aget_position, expect_type=int, n_times=2)
         f_names = await self.get_filters_dict()
         d_az = await self.value_proof_get(name='command_dome_az', awaitab=d.aget_az, expect_type=float, n_times=2)
@@ -1168,15 +1180,6 @@ class Command(BaseSequence):
         # TODO - ctc have multiple instrument dependency
         if len(self.instruments_ids) > 0:
             c = self.telescope.get_camera(self.instruments_ids[0])
-            if self.binning is not None and init_bin_x is not None and init_bin_y is not None:
-                current_bin_x = await self.value_proof_get(
-                    name='command_binx', awaitab=c.aget_binx, expect_type=int, n_times=2
-                )
-                current_bin_y = await self.value_proof_get(
-                    name='command_biny', awaitab=c.aget_biny, expect_type=int, n_times=2
-                )
-                if init_bin_x != current_bin_x or init_bin_y != current_bin_y:
-                    await c.set_binning(bin_x=init_bin_x, bin_y=init_bin_y)
             rm1 = await self.value_proof_get(
                 name='command_cam_rm', awaitab=c.aget_readoutmode, expect_type=int, n_times=2
             )
