@@ -138,6 +138,9 @@ class Command(BaseSequence):
         elif self.name == 'STOP':
             self._write_stop()
 
+        elif self.name == 'BELL':
+            pass
+
         elif self.name == 'SNAP':
             self._write_object_skyflat_focusing()
         else:
@@ -232,6 +235,14 @@ class Command(BaseSequence):
             return self.param['observer']
         else:
             return ''
+
+    @property
+    def binning(self) -> Optional[Dict]:
+        if 'bin' in self.kwargs.keys():
+            b = self.kwargs['bin'].split('x')
+            return {'x': int(b[0]), 'y': int(b[1])}
+        else:
+            return None
 
     @property
     def screen_light_mode(self):
@@ -1119,6 +1130,21 @@ class Command(BaseSequence):
         d = self.telescope.get_dome()
         m = self.telescope.get_mount()
         f = self.telescope.get_filterwheel()
+        init_bin_x = None
+        init_bin_y = None
+        # TODO - ctc have multiple instrument dependency
+        if len(self.instruments_ids) > 0:
+            if self.binning is not None:
+                c = self.telescope.get_camera(self.instruments_ids[0])
+                init_bin_x = await self.value_proof_get(
+                    name='command_binx', awaitab=c.aget_binx, expect_type=int, n_times=2
+                )
+                init_bin_y = await self.value_proof_get(
+                    name='command_biny', awaitab=c.aget_biny, expect_type=int, n_times=2
+                )
+                if init_bin_x is not None and init_bin_y is not None and \
+                        (self.binning['x'] != init_bin_x or self.binning['y'] != init_bin_y):
+                    await c.set_binning(bin_x=self.binning['x'], bin_y=self.binning['y'])
         f_pos = await self.value_proof_get(name='command_fw_pos', awaitab=f.aget_position, expect_type=int, n_times=2)
         f_names = await self.get_filters_dict()
         d_az = await self.value_proof_get(name='command_dome_az', awaitab=d.aget_az, expect_type=float, n_times=2)
@@ -1142,6 +1168,15 @@ class Command(BaseSequence):
         # TODO - ctc have multiple instrument dependency
         if len(self.instruments_ids) > 0:
             c = self.telescope.get_camera(self.instruments_ids[0])
+            if self.binning is not None and init_bin_x is not None and init_bin_y is not None:
+                current_bin_x = await self.value_proof_get(
+                    name='command_binx', awaitab=c.aget_binx, expect_type=int, n_times=2
+                )
+                current_bin_y = await self.value_proof_get(
+                    name='command_biny', awaitab=c.aget_biny, expect_type=int, n_times=2
+                )
+                if init_bin_x != current_bin_x or init_bin_y != current_bin_y:
+                    await c.set_binning(bin_x=init_bin_x, bin_y=init_bin_y)
             rm1 = await self.value_proof_get(
                 name='command_cam_rm', awaitab=c.aget_readoutmode, expect_type=int, n_times=2
             )

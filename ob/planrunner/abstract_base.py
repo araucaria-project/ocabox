@@ -25,11 +25,13 @@ logger = logging.getLogger(__name__.rsplit('.')[-1])
 
 class AbstractBase(ABC):
 
-    COMMAND_NAMES = ['SKYFLAT', 'FOCUS', 'DOMEFLAT', 'DARK', 'ZERO', 'OBJECT', 'WAIT', 'STOP', 'SNAP', 'SEQUENCE']
+    COMMAND_NAMES = [
+        'SKYFLAT', 'FOCUS', 'DOMEFLAT', 'DARK', 'ZERO', 'OBJECT', 'WAIT', 'STOP', 'SNAP', 'SEQUENCE', 'BELL'
+    ]
     #TODO add seq_.* to KWARGS
     KWARGS = ['uobi', 'dome_follow', 'epoch', 'mirror_cover', 'observer', 'screen_light', 'az', 'alt', 'seq',
               'pos', 'dither', 'sec', 'ut', 'tracking', 'comment', 'sunrise', 'sunset', 'auto_focus', 'read_mod',
-              'test', 'pi', 'sciprog', 'tag', 'rotator_abs', 'rotator_mech', 'mount_slew']
+              'test', 'pi', 'sciprog', 'tag', 'rotator_abs', 'rotator_mech', 'mount_slew', 'bin']
     WEATHER_READER_WAIT = 5
 
     def __init__(self, id: str, name: str, telescope: 'Telescope',
