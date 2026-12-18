@@ -30,8 +30,12 @@ class CycleTime(CycleTimeCalc):
             self, telescope_id: str = None, client_config_dict: Dict or None = None) -> None:
         if self._rm_modes is None:
             self._rm_modes = {}
-        camera_kind = \
-            client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['camera_kind']
+        try:
+            camera_kind = \
+                client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['camera_kind']
+        except (LookupError, TypeError, ValueError):
+            self._rm_modes[telescope_id] = [1, 1, 1, 1, 1]
+            return
         if camera_kind == 'ccd':
             try:
                 _rm_mod = \
