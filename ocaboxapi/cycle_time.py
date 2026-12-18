@@ -28,14 +28,19 @@ class CycleTime(CycleTimeCalc):
 
     def provide_rm_modes(
             self, telescope_id: str = None, client_config_dict: Dict or None = None) -> None:
-        try:
-            _rm_mod = \
-                client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['readout_modes']
-            if self._rm_modes is None:
-                self._rm_modes = {}
-            self._rm_modes[telescope_id] = [mod['val_mhz'] for _, mod in _rm_mod.items()]
-        except (LookupError, TypeError):
-            pass
+        if self._rm_modes is None:
+            self._rm_modes = {}
+        camera_kind = \
+            client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['camera_kind']
+        if camera_kind == 'ccd':
+            try:
+                _rm_mod = \
+                    client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['readout_modes']
+                self._rm_modes[telescope_id] = [mod['val_mhz'] for _, mod in _rm_mod.items()]
+            except (LookupError, TypeError):
+                pass
+        elif camera_kind == 'cmos':
+            self._rm_modes[telescope_id] = [1, 1, 1, 1, 1]
 
     @staticmethod
     def get_telescopes_list(client_config_dict: Dict or None = None) -> List[str] or None:
