@@ -387,3 +387,11 @@ class Camera(TelescopeComponent):
     async def aput_starty(self, starty: int) -> None:
         logger.debug(f'Putting starty to {self.tel_addr}')
         await self.aput_value('starty', StartY=starty)
+
+    async def set_binning(self, bin_x: int, bin_y: int) -> None:
+        x_size = await self.aget_cameraxsize()
+        y_size = await self.aget_cameraysize()
+        await self.aput_binx(binx=bin_x)
+        await self.aput_biny(biny=bin_y)
+        await self.aput_numx(numx=int(x_size / bin_x))
+        await self.aput_numy(numy=int(y_size / bin_y))

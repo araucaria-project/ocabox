@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 ....
 
+## [3.0.0]
+### Added
+- Planrunner: multi-instrument plans. `seq` / `seq_<name>` is matched to a camera by its `plan_seq_name` in the
+  configuration; exposures, focusing and auto-flats use that camera and its settings.
+- Planrunner: `bin=<X>x<Y>` sets camera binning (1x1 when not given); new command `BELL` (no action yet).
+- `Camera.set_binning()`, `Observatory.get_site_configuration()`, `log_silent` option for RPC requests and the dome
+  follower status.
+### Changed
+- **Breaking (configuration):** cameras used in plans require `plan_seq_name`, `dir` and `fits_suffix`; also required
+  are `site.global.paths.base_fits_dir` and the RPC subject `download_instr` (with `{telescope}` and `{instrument}`).
+- **Breaking:** FITS files go to `<base_fits_dir>/<dir>` (was `<base_fits_dir>/<telescope>`) and are named with the
+  camera's `fits_suffix` (was always `c`).
+- Cycle time: readout modes different by camera type.
+- Auto-flat statistics timeout 120 s (was 30 s); command names and parameters in TIC error logs.
+### Fixed
+- DOMEFLAT: a configured dome azimuth or mount azimuth offset of 0 is no longer replaced by the default.
+- `Observatory.unsubscribe()` no longer fails for an already removed subscription.
+
 ## [2.14.2]
 ### Fixed
 - Planrunner: reporting an error (`status_error_publish`, used by the dome and screen-light subcommands) can no

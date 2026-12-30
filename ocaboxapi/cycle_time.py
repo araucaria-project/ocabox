@@ -27,15 +27,25 @@ class CycleTime(CycleTimeCalc):
             super().set_observatory_location(location=self._observ_loc)
 
     def provide_rm_modes(
-            self, telescope_id: str = None, client_config_dict: Dict or None = None) -> None:
+            self, telescope_id: str = None, client_config_dict: Dict | None = None) -> None:
+        if self._rm_modes is None:
+            self._rm_modes = {}
         try:
-            _rm_mod = \
-                client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['readout_modes']
-            if self._rm_modes is None:
-                self._rm_modes = {}
-            self._rm_modes[telescope_id] = [mod['val_mhz'] for _, mod in _rm_mod.items()]
-        except (LookupError, TypeError):
-            pass
+            camera_kind = \
+                client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['camera_kind']
+        except (LookupError, TypeError, ValueError):
+            logger.warning(f"No camera kind for {telescope_id}")
+            self._rm_modes[telescope_id] = [1, 1, 1, 1, 1]
+            return
+        if camera_kind == 'ccd':
+            try:
+                _rm_mod = \
+                    client_config_dict['telescopes'][telescope_id]['observatory']['components']['camera']['readout_modes']
+                self._rm_modes[telescope_id] = [mod['val_mhz'] for _, mod in _rm_mod.items()]
+            except (LookupError, TypeError):
+                pass
+        elif camera_kind == 'cmos':
+            self._rm_modes[telescope_id] = [1, 1, 1, 1, 1]
 
     @staticmethod
     def get_telescopes_list(client_config_dict: Dict or None = None) -> List[str] or None:
