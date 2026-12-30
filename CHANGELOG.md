@@ -4,6 +4,38 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 ....
 
+## [3.0.0]
+### Added
+- Planrunner: multi-instrument plans. `seq` / `seq_<name>` is matched to a camera by its `plan_seq_name` in the
+  configuration; exposures, focusing and auto-flats use that camera and its settings.
+- Planrunner: `bin=<X>x<Y>` sets camera binning (1x1 when not given); new command `BELL` (no action yet).
+- `Camera.set_binning()`, `Observatory.get_site_configuration()`, `log_silent` option for RPC requests and the dome
+  follower status.
+### Changed
+- **Breaking (configuration):** cameras used in plans require `plan_seq_name`, `dir` and `fits_suffix`; also required
+  are `site.global.paths.base_fits_dir` and the RPC subject `download_instr` (with `{telescope}` and `{instrument}`).
+- **Breaking:** FITS files go to `<base_fits_dir>/<dir>` (was `<base_fits_dir>/<telescope>`) and are named with the
+  camera's `fits_suffix` (was always `c`).
+- Cycle time: readout modes different by camera type.
+- Auto-flat statistics timeout 120 s (was 30 s); command names and parameters in TIC error logs.
+### Fixed
+- DOMEFLAT: a configured dome azimuth or mount azimuth offset of 0 is no longer replaced by the default.
+- `Observatory.unsubscribe()` no longer fails for an already removed subscription.
+
+## [2.14.2]
+### Fixed
+- Planrunner: reporting an error (`status_error_publish`, used by the dome and screen-light subcommands) can no
+  longer interrupt the procedure that reports it. Only a timeout was caught, so a missing NATS connection or any
+  other publish failure propagated out of the subcommand. Every serverish failure is now caught and logged, and
+  the whole report is bounded to 15 s (it could block ~90 s: 30 s per attempt, retried twice).
+- The same for the command log and plan status publishes, and for RPC requests (`nats_bus.rpc_request`, the
+  exposure download request, auto-flat statistics): a closed or missing NATS connection is handled like
+  "no responders" / "timeout" instead of escaping.
+- Loading the configuration from NATS falls back to the file on any serverish failure, not only on a timeout.
+### Changed
+- Requires serverish >= 2.3.0 (error contract: every messenger failure is a `ServerishError`). No direct nats-py
+  imports are left; handlers catch `ServerishError` instead of listing individual exceptions.
+
 ## [2.14.0]
 ### Added
 - Planrunner DOMEFLAT: `rotator_abs=<deg>` / `rotator_mech=<deg>` move the rotator (absolute /

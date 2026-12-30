@@ -5,10 +5,10 @@ from typing import Dict, List, Any, Callable, Optional
 import pwd
 import os
 
-import nats.errors
 from pyaraucaria.date import datetime_to_julian
 from datetime import datetime
 import math
+from serverish.base import ServerishError
 from serverish.messenger import get_journalpublisher, get_publisher, get_reader, get_singlereader
 from serverish.messenger.msg_journal_pub import MsgJournalPublisher
 from serverish.messenger.msg_publisher import MsgPublisher
@@ -25,10 +25,13 @@ logger = logging.getLogger(__name__.rsplit('.')[-1])
 
 class AbstractBase(ABC):
 
-    COMMAND_NAMES = ['SKYFLAT', 'FOCUS', 'DOMEFLAT', 'DARK', 'ZERO', 'OBJECT', 'WAIT', 'STOP', 'SNAP', 'SEQUENCE']
+    COMMAND_NAMES = [
+        'SKYFLAT', 'FOCUS', 'DOMEFLAT', 'DARK', 'ZERO', 'OBJECT', 'WAIT', 'STOP', 'SNAP', 'SEQUENCE', 'BELL'
+    ]
+    #TODO add seq_.* to KWARGS
     KWARGS = ['uobi', 'dome_follow', 'epoch', 'mirror_cover', 'observer', 'screen_light', 'az', 'alt', 'seq',
               'pos', 'dither', 'sec', 'ut', 'tracking', 'comment', 'sunrise', 'sunset', 'auto_focus', 'read_mod',
-              'test', 'pi', 'sciprog', 'tag', 'rotator_abs', 'rotator_mech', 'mount_slew']
+              'test', 'pi', 'sciprog', 'tag', 'rotator_abs', 'rotator_mech', 'mount_slew', 'bin']
     WEATHER_READER_WAIT = 5
 
     def __init__(self, id: str, name: str, telescope: 'Telescope',
@@ -76,7 +79,7 @@ class AbstractBase(ABC):
         try:
             data, meta = await self.reader_weather_davies.read(wait=self.WEATHER_READER_WAIT)
             return data
-        except (TimeoutError, LookupError, ValueError, TypeError, nats.errors.TimeoutError) as e:
+        except (ServerishError, TimeoutError, LookupError, ValueError, TypeError) as e:
             logger.warning(f'Weather reader for header failed: {e}')
             return None
 
@@ -100,19 +103,19 @@ class AbstractBase(ABC):
             res = await awaitab()
         except OcaboxDeviceError as e:
             # incl. CameraBusy — device/driver reported a fault; a read can't fix it
-            logger.warning(f'Tic OcaboxDeviceError (errno={e.device_errno}): {e}')
+            logger.warning(f'Tic OcaboxDeviceError {name} (errno={e.device_errno}): {e}')
             return None
-        except OcaboxServerError:
-            logger.warning(f'Tic OcaboxServerError.')
+        except OcaboxServerError as e:
+            logger.warning(f'Tic OcaboxServerError value_proof_get {name}: {e}')
             return None
-        except CommunicationTimeoutError:
-            logger.warning(f'Tic CommunicationTimeoutError')
+        except CommunicationTimeoutError as e:
+            logger.warning(f'Tic CommunicationTimeoutError value_proof_get {name}: {e}')
             return None
-        except CommunicationRuntimeError:
-            logger.warning(f'Tic CommunicationRuntimeError')
+        except CommunicationRuntimeError as e:
+            logger.warning(f'Tic CommunicationRuntimeError value_proof_get {name}: {e}')
             return None
-        except OcaboxAccessDenied:
-            logger.warning(f'Tic OcaboxAccessDenied')
+        except OcaboxAccessDenied as e:
+            logger.warning(f'Tic OcaboxAccessDenied value_proof_get {name}: {e}')
             return None
         if expect_type == float and isinstance(res, int):
             try:
@@ -157,7 +160,7 @@ class AbstractBase(ABC):
     async def proof_put(self, awaitab: Callable, name: str = '', n_times: int = 5, wait: float = 3.0, **kwargs) -> bool:
         async for n in AsyncRangeIter(start=1, end=n_times):
             try:
-                logger.info(f'Proof put {name} start.')
+                logger.info(f'Proof put {name} {kwargs} start.')
                 await awaitab(**kwargs)
                 # logger.info(f'Sending proof put request {name} req no. {n}/{n_times}')
                 return True
@@ -166,29 +169,29 @@ class AbstractBase(ABC):
                 # "Telescope is not ready, please clear Error"). A latched device
                 # state won't clear on retry — fail fast so the operator acts
                 # instead of hammering the device with the same command.
-                inf = f'Device error on {name} (errno={e.device_errno}): {e} - not retrying'
+                inf = f'Device error on  {name} {kwargs} proof_put (errno={e.device_errno}): {e} - not retrying'
                 logger.error(inf)
                 await self.journal.error(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 return False
             except OcaboxAccessDenied as e:
                 # A denied request won't be granted by repeating it — fail fast.
-                inf = f'Access denied on {name}: {e} - not retrying'
+                inf = f'Access denied on  {name} {kwargs} proof_put: {e} - not retrying'
                 logger.error(inf)
                 await self.journal.error(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 return False
             except OcaboxServerError:
-                inf = f'Tic OcaboxServerError'
+                inf = f'Tic OcaboxServerError proof_put {name} {kwargs}'
                 logger.warning(inf)
                 await self.journal.warning(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 await asyncio.sleep(wait)
                 continue
             except CommunicationTimeoutError:
-                inf = f'Tic CommunicationTimeoutError'
+                inf = f'Tic CommunicationTimeoutError proof_put  {name} {kwargs}'
                 logger.warning(inf)
                 await self.journal.warning(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 await asyncio.sleep(wait)
                 continue
-        logger.error(f'Sending {name} failed')
+        logger.error(f'Sending {name} {kwargs} failed')
         return False
 
     async def proof_put_startexposure(self, camera, duration: float, light: bool,
@@ -222,27 +225,27 @@ class AbstractBase(ABC):
             except OcaboxDeviceError as e:
                 # A non-busy device/driver fault (CameraBusy is handled above).
                 # Latched device state won't clear on retry — fail fast.
-                inf = f'Device error on startexposure (errno={e.device_errno}): {e} - not retrying'
+                inf = f'Device error on startexposure proof_put startexposure (errno={e.device_errno}): {e} - not retrying'
                 logger.error(inf)
                 await self.journal.error(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 return False
-            except OcaboxServerError:
-                inf = f'Tic OcaboxServerError'
+            except OcaboxServerError as e:
+                inf = f'Tic OcaboxServerError proof_put startexposure {e}'
                 logger.warning(inf)
                 await self.journal.warning(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 await asyncio.sleep(wait)
                 continue
-            except CommunicationTimeoutError:
+            except CommunicationTimeoutError as e:
                 if n == 1:
                     first_was_comm_timeout = True
-                inf = f'Tic CommunicationTimeoutError'
+                inf = f'Tic CommunicationTimeoutError proof_put startexposure {e}'
                 logger.warning(inf)
                 await self.journal.warning(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 await asyncio.sleep(wait)
                 continue
             except OcaboxAccessDenied as e:
                 # A denied request won't be granted by repeating it — fail fast.
-                inf = f'Access denied on startexposure: {e} - not retrying'
+                inf = f'Access denied on startexposure proof_put: {e} - not retrying'
                 logger.error(inf)
                 await self.journal.error(f'msg: {inf}, uid: {pwd.getpwuid(os.getuid())[0]}.')
                 return False
